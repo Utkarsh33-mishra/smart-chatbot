@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VBSPU Smart Enquiry</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f2f5fa;
+            color: #172033;
+        }
+
+        .app {
+            max-width: 650px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+
+        header {
+            background: #183b70;
+            color: white;
+            padding: 22px;
+            border-radius: 16px 16px 0 0;
+        }
+
+        header h2 { margin: 0 0 8px; }
+        header p { margin: 0; }
+
+        #chat {
+            background: white;
+            padding: 18px;
+            min-height: 300px;
+            max-height: 55vh;
+            overflow-y: auto;
+        }
+
+        .message {
+            padding: 12px 15px;
+            margin: 10px 0;
+            border-radius: 12px;
+            white-space: pre-wrap;
+        }
+
+        .bot { background: #edf2fa; }
+        .user { background: #d9e9ff; margin-left: 15%; }
+
+        form {
+            display: flex;
+            gap: 8px;
+            background: white;
+            padding: 14px;
+            border-radius: 0 0 16px 16px;
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            padding: 13px;
+            border: 1px solid #ccd3df;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+
+        button {
+            border: 0;
+            border-radius: 10px;
+            padding: 12px 17px;
+            background: #183b70;
+            color: white;
+            cursor: pointer;
+        }
+
+        .note { color: #586579; font-size: 13px; }
+
+        @media (max-width: 600px) {
+            .app { margin: 0 auto; padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header>
+            <h2>🎓 VBSPU Smart Enquiry</h2>
+            <p>College information assistant</p>
+        </header>
+
+        <section id="chat" aria-live="polite">
+            <div class="message bot">
+                Hello! Welcome to the VBSPU Smart College Enquiry Chatbot.
+                Ask me about admissions, courses, fees, or college notices.
+            </div>
+        </section>
+
+        <form id="chat-form">
+            <input id="question" placeholder="Ask your question..."
+                   autocomplete="off" required>
+            <button type="submit">Send</button>
+        </form>
+
+        <p class="note">
+            Official information will be connected in the next step.
+        </p>
+    </main>
+
+<script>
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("question");
+    const chat = document.getElementById("chat");
+
+    function addMessage(text, type) {
+        const message = document.createElement("div");
+        message.className = "message " + type;
+        message.textContent = text;
+        chat.appendChild(message);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        const question = input.value.trim();
+        if (!question) return;
+
+        addMessage(question, "user");
+        input.value = "";
+
+        const waiting = document.createElement("div");
+        waiting.className = "message bot";
+        waiting.textContent = "Searching for an answer...";
+        chat.appendChild(waiting);
+
+        try {
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ question: question })
+            });
+
+            const data = await response.json();
+            waiting.textContent = data.reply || "No answer received.";
+
+            // Primary official link
+            if (data.source_url) {
+                const link = document.createElement("a");
+                link.href = data.source_url;
+                link.textContent = "Open official source: " + (data.source_name || "VBSPU website");
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.style.display = "block";
+                link.style.marginTop = "10px";
+                waiting.appendChild(link);
+            }
+
+            // Secondary official link (THIS IS WHAT WAS FIXED)
+            if (data.additional_source_url) {
+                const link = document.createElement("a");
+                link.href = data.additional_source_url;
+                // Now dynamically reads the name sent from Python instead of hardcoding CSE
+                link.textContent = "Open additional source: " + (data.additional_source_name || "Official link");
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.style.display = "block";
+                link.style.marginTop = "8px";
+                waiting.appendChild(link);
+            }
+
+        } catch (error) {
+            waiting.textContent = "Could not connect to the server. Please try again.";
+        }
+
+        chat.scrollTop = chat.scrollHeight;
+    });
+</script>
+</body>
+</html>
